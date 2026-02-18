@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>BankOS · Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #f0f2f7;
+    --surface: #ffffff;
+    --surface2: #e8ebf2;
+    --border: #d0d5e8;
+    --accent: #0057ff;
+    --accent2: #7c3aed;
+    --green: #00875a;
+    --red: #d9263a;
+    --text: #0f1124;
+    --muted: #6b7280;
+    --font: 'Syne', sans-serif;
+    --mono: 'DM Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── BG Grid ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.6;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Layout ── */
+  #app { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 100vh; }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 40px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(240,242,247,0.85);
+    backdrop-filter: blur(12px);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.03em; }
+  .logo span { color: var(--accent); }
+  .user-pill {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface2); border: 1px solid var(--border);
+    padding: 6px 14px; border-radius: 999px; font-size: 0.82rem;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* ── Auth screens ── */
+  .screen { display: none; flex: 1; align-items: center; justify-content: center; padding: 40px 20px; }
+  .screen.active { display: flex; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 36px;
+    width: 100%; max-width: 420px;
+    animation: fadeUp 0.4s ease;
+  }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+
+  .card h2 { font-size: 1.5rem; font-weight: 800; margin-bottom: 6px; }
+  .card p.sub { color: var(--muted); font-size: 0.87rem; margin-bottom: 28px; }
+
+  label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 5px; letter-spacing: 0.05em; text-transform: uppercase; }
+  input, select {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--mono); font-size: 0.9rem;
+    padding: 10px 14px; border-radius: 8px; outline: none; margin-bottom: 16px;
+    transition: border-color 0.2s;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+
+  .btn {
+    width: 100%; padding: 12px; border: none; border-radius: 8px; cursor: pointer;
+    font-family: var(--font); font-size: 0.95rem; font-weight: 700;
+    letter-spacing: 0.02em; transition: all 0.2s;
+  }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-primary:hover { background: #0044dd; box-shadow: 0 0 20px rgba(0,87,255,0.25); }
+  .btn-ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); margin-top: 10px; }
+  .btn-ghost:hover { background: rgba(0,87,255,0.07); }
+  .btn-danger { background: var(--red); color: #fff; }
+  .btn-danger:hover { opacity: 0.85; }
+  .btn-sm { width: auto; padding: 8px 16px; font-size: 0.83rem; }
+
+  .toast {
+    position: fixed; bottom: 30px; right: 30px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    padding: 14px 20px; border-radius: 10px;
+    font-size: 0.88rem; z-index: 999;
+    animation: slideIn 0.3s ease;
+    max-width: 300px;
+  }
+  .toast.error { border-left-color: var(--red); }
+  .toast.success { border-left-color: var(--green); }
+  @keyframes slideIn { from{opacity:0;transform:translateX(30px)} to{opacity:1;transform:translateX(0)} }
+
+  /* ── Dashboard ── */
+  #dash { display: none; flex: 1; padding: 36px 40px; gap: 28px; flex-direction: column; }
+  #dash.active { display: flex; }
+
+  .dash-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 22px 26px;
+    position: relative; overflow: hidden;
+  }
+  .stat-card::before {
+    content: ''; position: absolute; top: -40px; right: -40px;
+    width: 100px; height: 100px; border-radius: 50%;
+    background: var(--accent); opacity: 0.06;
+  }
+  .stat-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 8px; }
+  .stat-value { font-size: 2rem; font-weight: 800; font-family: var(--mono); color: var(--accent); }
+  .stat-acc { font-size: 0.8rem; color: var(--muted); margin-top: 4px; font-family: var(--mono); }
+
+  .section-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 14px; }
+
+  /* ── Operations Panel ── */
+  .ops-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .op-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px;
+  }
+  .op-card h3 { font-size: 1rem; font-weight: 700; margin-bottom: 16px; }
+  .op-card h3 span { font-size: 1.1rem; margin-right: 8px; }
+  .op-btn { margin-top: 4px; }
+
+  /* ── Transactions ── */
+  .tx-table { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .tx-table table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  .tx-table th { background: var(--surface2); padding: 12px 20px; text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .tx-table td { padding: 13px 20px; border-top: 1px solid var(--border); font-family: var(--mono); }
+  .tx-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+  .badge-dep { background: rgba(0,135,90,0.10); color: var(--green); }
+  .badge-with { background: rgba(217,38,58,0.10); color: var(--red); }
+  .badge-trf { background: rgba(0,87,255,0.10); color: var(--accent); }
+  .amount-pos { color: var(--green); }
+  .amount-neg { color: var(--red); }
+
+  /* ── Admin ── */
+  .admin-section { display: none; }
+  .admin-section.active { display: block; }
+  .customers-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin-top: 16px; }
+  .cust-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+  }
+  .cust-card h4 { font-weight: 700; margin-bottom: 4px; }
+  .cust-card .cust-meta { font-size: 0.8rem; color: var(--muted); margin-bottom: 12px; font-family: var(--mono); }
+  .cust-acc { background: var(--surface2); border-radius: 8px; padding: 10px 14px; font-family: var(--mono); font-size: 0.82rem; margin-top: 8px; }
+  .cust-acc .bal { color: var(--accent); font-weight: 700; }
+
+  .tabs { display: flex; gap: 8px; margin-bottom: 24px; }
+  .tab {
+    padding: 8px 20px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; font-weight: 600;
+    border: 1px solid var(--border); background: transparent; color: var(--muted);
+    transition: all 0.2s; font-family: var(--font);
+  }
+  .tab.active { background: var(--accent); color: #000; border-color: var(--accent); }
+
+  .empty { color: var(--muted); font-size: 0.88rem; padding: 30px; text-align: center; }
+
+  @media (max-width: 768px) {
+    .dash-grid, .ops-grid { grid-template-columns: 1fr; }
+    header { padding: 14px 20px; }
+    #dash { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">Bank<span>OS</span></div>
+    <div class="user-pill" id="user-pill" style="display:none">
+      <div class="dot"></div>
+      <span id="user-name-display">User</span>
+      <button class="btn btn-danger btn-sm" onclick="logout()" style="margin:0;padding:5px 12px;font-size:0.78rem">Logout</button>
+    </div>
+  </header>
+
+  <!-- LOGIN SCREEN -->
+  <div class="screen active" id="screen-login">
+    <div class="card">
+      <h2>Welcome back</h2>
+      <p class="sub">Sign in to your BankOS account</p>
+      <label>Username</label>
+      <input type="text" id="login-user" placeholder="your_username"/>
+      <label>Password</label>
+      <input type="password" id="login-pass" placeholder="••••••••"/>
+      <button class="btn btn-primary" onclick="login()">Sign In</button>
+      <button class="btn btn-ghost" onclick="showScreen('screen-register')">Create Account</button>
+    </div>
+  </div>
+
+  <!-- REGISTER SCREEN -->
+  <div class="screen" id="screen-register">
+    <div class="card">
+      <h2>Create Account</h2>
+      <p class="sub">Join BankOS in seconds</p>
+      <label>Username</label>
+      <input type="text" id="reg-user" placeholder="choose_username"/>
+      <label>Password</label>
+      <input type="password" id="reg-pass" placeholder="••••••••"/>
+      <label>Role</label>
+      <select id="reg-role">
+        <option value="User">User</option>
+        <option value="Admin">Admin</option>
+      </select>
+      <button class="btn btn-primary" onclick="register()">Register</button>
+      <button class="btn btn-ghost" onclick="showScreen('screen-login')">Back to Login</button>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dash">
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('tab-overview', this)">Overview</button>
+      <button class="tab" onclick="switchTab('tab-transactions', this)">Transactions</button>
+      <button class="tab admin-only" id="tab-admin-btn" onclick="switchTab('tab-admin', this)" style="display:none">Admin</button>
+    </div>
+
+    <!-- OVERVIEW TAB -->
+    <div id="tab-overview">
+      <div class="dash-grid" id="accounts-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total Balance</div>
+          <div class="stat-value" id="total-balance">—</div>
+          <div class="stat-acc" id="acc-number">No accounts yet</div>
+        </div>
+      </div>
+
+      <br/>
+      <div class="section-title">Operations</div>
+      <div class="ops-grid">
+        <div class="op-card">
+          <h3><span>⬇️</span>Deposit</h3>
+          <label>Account No</label>
+          <input type="text" id="dep-acc" placeholder="ACC123..."/>
+          <label>Amount</label>
+          <input type="number" id="dep-amt" placeholder="0.00"/>
+          <button class="btn btn-primary op-btn" onclick="deposit()">Deposit Funds</button>
+        </div>
+        <div class="op-card">
+          <h3><span>⬆️</span>Withdraw</h3>
+          <label>Account No</label>
+          <input type="text" id="with-acc" placeholder="ACC123..."/>
+          <label>Amount</label>
+          <input type="number" id="with-amt" placeholder="0.00"/>
+          <button class="btn btn-primary op-btn" onclick="withdraw()">Withdraw Funds</button>
+        </div>
+        <div class="op-card">
+          <h3><span>↔️</span>Transfer</h3>
+          <label>From Account</label>
+          <input type="text" id="trf-from" placeholder="ACC123..."/>
+          <label>To Account</label>
+          <input type="text" id="trf-to" placeholder="ACC456..."/>
+          <label>Amount</label>
+          <input type="number" id="trf-amt" placeholder="0.00"/>
+          <button class="btn btn-primary op-btn" onclick="transfer()">Transfer Funds</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TRANSACTIONS TAB -->
+    <div id="tab-transactions" style="display:none">
+      <div class="section-title">Recent Transactions</div>
+      <div class="tx-table">
+        <table>
+          <thead><tr>
+            <th>Type</th><th>Amount</th><th>Account</th><th>Date</th>
+          </tr></thead>
+          <tbody id="tx-body">
+            <tr><td colspan="4" class="empty">No transactions to display</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ADMIN TAB -->
+    <div id="tab-admin" style="display:none">
+      <div class="section-title">All Customers</div>
+      <button class="btn btn-primary btn-sm" onclick="loadCustomers()" style="margin-bottom:16px">Refresh</button>
+      <div class="section-title" style="margin-top:20px">Add New Customer</div>
+      <div class="card" style="max-width:500px; margin-bottom:24px;">
+        <label>Name</label><input type="text" id="new-name" placeholder="Full Name"/>
+        <label>Email</label><input type="email" id="new-email" placeholder="email@example.com"/>
+        <label>Phone</label><input type="text" id="new-phone" placeholder="+91..."/>
+        <button class="btn btn-primary" onclick="addCustomer()">Add Customer</button>
+      </div>
+      <div class="customers-grid" id="customers-grid">
+        <div class="empty">Click Refresh to load customers</div>
+      </div>
+    </div>
+
+  </div><!-- /dash -->
+</div><!-- /app -->
+
+<script>
+const API = 'http://localhost:9090';
+let currentUser = null;
+let currentRole = null;
+let transactions = [];
+
+// ── Helpers ──
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id)?.classList.add('active');
+}
+function showDash() {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('dash').style.display = 'flex';
+  document.getElementById('user-pill').style.display = 'flex';
+  document.getElementById('user-name-display').textContent = currentUser;
+  if (currentRole === 'Admin') {
+    document.getElementById('tab-admin-btn').style.display = 'block';
+  }
+}
+function hideDash() {
+  document.getElementById('dash').style.display = 'none';
+  document.getElementById('user-pill').style.display = 'none';
+}
+function switchTab(tabId, btn) {
+  ['tab-overview','tab-transactions','tab-admin'].forEach(t => {
+    const el = document.getElementById(t);
+    if (el) el.style.display = 'none';
+  });
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(tabId).style.display = 'block';
+  btn.classList.add('active');
+  if (tabId === 'tab-transactions') renderTransactions();
+  if (tabId === 'tab-admin') loadCustomers();
+}
+function toast(msg, type='info') {
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+async function apiFetch(path, method='GET', body=null, params=null) {
+  let url = API + path;
+  if (params) url += '?' + new URLSearchParams(params);
+  const opts = { method, headers: { 'Content-Type': 'application/json' }, credentials: 'include' };
+  if (body) opts.body = JSON.stringify(body);
+  try {
+    const r = await fetch(url, opts);
+    const text = await r.text();
+    let data;
+    try { data = JSON.parse(text); } catch { data = text; }
+    if (!r.ok) throw new Error(typeof data === 'string' ? data : JSON.stringify(data));
+    return data;
+  } catch(e) { throw e; }
+}
+
+// ── Auth ──
+async function register() {
+  const username = document.getElementById('reg-user').value.trim();
+  const password = document.getElementById('reg-pass').value;
+  const role = document.getElementById('reg-role').value;
+  if (!username || !password) return toast('Fill all fields', 'error');
+  try {
+    const res = await apiFetch('/auth/register', 'POST', { username, password, role });
+    toast(res || 'Registered!', 'success');
+    showScreen('screen-login');
+  } catch(e) { toast(e.message, 'error'); }
+}
+async function login() {
+  const username = document.getElementById('login-user').value.trim();
+  const password = document.getElementById('login-pass').value;
+  if (!username || !password) return toast('Fill all fields', 'error');
+  try {
+    const res = await apiFetch('/auth/login', 'POST', { username, password });
+    currentUser = username;
+    currentRole = res?.role || (username.toLowerCase().includes('admin') ? 'Admin' : 'User');
+    toast(`Welcome, ${username}!`, 'success');
+    showDash();
+    updateBalance();
+  } catch(e) { toast(e.message || 'Login failed', 'error'); }
+}
+async function logout() {
+  try { await apiFetch('/auth/logout', 'POST'); } catch {}
+  currentUser = null; currentRole = null; transactions = [];
+  hideDash();
+  document.getElementById('tab-admin-btn').style.display = 'none';
+  showScreen('screen-login');
+  toast('Logged out', 'info');
+}
+
+// ── Balance ──
+async function updateBalance() {
+  // Try to get customer data if admin
+  if (currentRole === 'Admin') {
+    try {
+      const custs = await apiFetch('/admin/customers');
+      if (custs?.length) {
+        const total = custs.reduce((s,c) => s + (c.accounts||[]).reduce((a,acc) => a + acc.balance, 0), 0);
+        document.getElementById('total-balance').textContent = '₹' + total.toLocaleString('en-IN', {minimumFractionDigits:2});
+        document.getElementById('acc-number').textContent = `${custs.length} customers · ${custs.reduce((s,c)=>s+(c.accounts||[]).length,0)} accounts`;
+        buildTransactionsFromCustomers(custs);
+      }
+    } catch {}
+  }
+}
+
+function buildTransactionsFromCustomers(custs) {
+  transactions = [];
+  custs.forEach(c => (c.accounts||[]).forEach(acc => (acc.transactions||[]).forEach(tx => {
+    transactions.push({ ...tx, accountNumber: acc.accountNumber });
+  })));
+  transactions.sort((a,b) => new Date(b.date) - new Date(a.date));
+}
+
+// ── Operations ──
+async function deposit() {
+  const accNo = document.getElementById('dep-acc').value.trim();
+  const amount = parseFloat(document.getElementById('dep-amt').value);
+  if (!accNo || isNaN(amount) || amount <= 0) return toast('Invalid input', 'error');
+  try {
+    const res = await apiFetch('/customer/deposit', 'POST', null, { accNo, amount });
+    toast(res || 'Deposited!', 'success');
+    logLocalTx('DEPOSIT', amount, accNo);
+    document.getElementById('dep-amt').value = '';
+  } catch(e) { toast(e.message, 'error'); }
+}
+async function withdraw() {
+  const accNo = document.getElementById('with-acc').value.trim();
+  const amount = parseFloat(document.getElementById('with-amt').value);
+  if (!accNo || isNaN(amount) || amount <= 0) return toast('Invalid input', 'error');
+  try {
+    const res = await apiFetch('/customer/withdraw', 'POST', null, { accNo, amount });
+    toast(res || 'Withdrawn!', 'success');
+    logLocalTx('WITHDRAWAL', amount, accNo);
+    document.getElementById('with-amt').value = '';
+  } catch(e) { toast(e.message, 'error'); }
+}
+async function transfer() {
+  const fromAcc = document.getElementById('trf-from').value.trim();
+  const toAcc = document.getElementById('trf-to').value.trim();
+  const amount = parseFloat(document.getElementById('trf-amt').value);
+  if (!fromAcc || !toAcc || isNaN(amount) || amount <= 0) return toast('Invalid input', 'error');
+  try {
+    const res = await apiFetch('/customer/transfer', 'POST', null, { fromAcc, toAcc, amount });
+    toast(res || 'Transferred!', 'success');
+    logLocalTx('TRANSFER', amount, fromAcc);
+    document.getElementById('trf-amt').value = '';
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+function logLocalTx(type, amount, accountNumber) {
+  transactions.unshift({ type, amount, accountNumber, date: new Date().toISOString(), id: Date.now() });
+}
+
+function renderTransactions() {
+  const tbody = document.getElementById('tx-body');
+  if (!transactions.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="empty">No transactions yet — try a deposit!</td></tr>';
+    return;
+  }
+  tbody.innerHTML = transactions.slice(0,30).map(tx => {
+    const isPos = tx.type === 'DEPOSIT';
+    const isTrf = tx.type === 'TRANSFER';
+    const badgeClass = isPos ? 'badge-dep' : isTrf ? 'badge-trf' : 'badge-with';
+    const amtClass = isPos ? 'amount-pos' : 'amount-neg';
+    const sign = isPos ? '+' : '-';
+    const date = new Date(tx.date).toLocaleString('en-IN', {dateStyle:'medium', timeStyle:'short'});
+    return `<tr>
+      <td><span class="badge ${badgeClass}">${tx.type}</span></td>
+      <td class="${amtClass}">${sign}₹${Number(tx.amount).toLocaleString('en-IN', {minimumFractionDigits:2})}</td>
+      <td style="font-size:0.78rem;color:var(--muted)">${tx.accountNumber||'—'}</td>
+      <td style="color:var(--muted);font-size:0.78rem">${date}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Admin ──
+async function loadCustomers() {
+  const grid = document.getElementById('customers-grid');
+  grid.innerHTML = '<div class="empty">Loading...</div>';
+  try {
+    const custs = await apiFetch('/admin/customers');
+    buildTransactionsFromCustomers(custs);
+    if (!custs?.length) { grid.innerHTML = '<div class="empty">No customers found</div>'; return; }
+    grid.innerHTML = custs.map(c => `
+      <div class="cust-card">
+        <h4>${c.name||'—'}</h4>
+        <div class="cust-meta">${c.email||''} · ${c.phone||''}</div>
+        ${(c.accounts||[]).map(acc => `
+          <div class="cust-acc">
+            <div style="color:var(--muted);font-size:0.75rem;margin-bottom:4px">${acc.accountNumber}</div>
+            <div class="bal">₹${Number(acc.balance).toLocaleString('en-IN', {minimumFractionDigits:2})}</div>
+            <div style="color:var(--muted);font-size:0.74rem;margin-top:4px">${(acc.transactions||[]).length} txns</div>
+          </div>`).join('')}
+        ${!c.accounts?.length ? '<div style="color:var(--muted);font-size:0.8rem">No accounts</div>' : ''}
+      </div>`).join('');
+    const total = custs.reduce((s,c)=>s+(c.accounts||[]).reduce((a,acc)=>a+acc.balance,0),0);
+    document.getElementById('total-balance').textContent = '₹' + total.toLocaleString('en-IN',{minimumFractionDigits:2});
+    document.getElementById('acc-number').textContent = `${custs.length} customers`;
+  } catch(e) { grid.innerHTML = `<div class="empty">Error: ${e.message}</div>`; }
+}
+
+async function addCustomer() {
+  const name = document.getElementById('new-name').value.trim();
+  const email = document.getElementById('new-email').value.trim();
+  const phone = document.getElementById('new-phone').value.trim();
+  if (!name || !email) return toast('Name and email required', 'error');
+  try {
+    await apiFetch('/admin/customer', 'POST', { name, email, phone });
+    toast('Customer added!', 'success');
+    document.getElementById('new-name').value = '';
+    document.getElementById('new-email').value = '';
+    document.getElementById('new-phone').value = '';
+    loadCustomers();
+  } catch(e) { toast(e.message, 'error'); }
+}
+</script>
+</body>
+</html>
